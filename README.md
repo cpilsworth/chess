@@ -56,7 +56,7 @@ npm run deploy
 
 Only the final command publishes the Worker. Share the resulting HTTPS address. The Worker uses ordinary WebSockets so connected games can consume Durable Object duration. This is a small demonstrator. Review quotas, origin isolation, abuse controls and logging before wider use.
 
-See [protocol and lifecycle](docs/protocol.md) and the [original implementation brief](docs/Chess-Codex-Brief.md).
+See [protocol and lifecycle](docs/protocol.md) and the [current implementation brief](docs/Chess-Codex-Brief.md).
 
 ## How it works presentation
 
