@@ -235,3 +235,48 @@ test("expired or missing game stops reconnecting, unauthenticated sockets time o
     ),
   ).toBeNull();
 });
+
+test("all 64 squares stay equal as pieces enter empty ranks", async ({
+  page: white,
+  browser,
+}) => {
+  const black = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  await white.goto("/");
+  await white.locator("#create").click();
+  await expect(white.locator("#invite")).toBeVisible();
+  await black.goto(await white.locator("input").inputValue());
+  await black.locator("#join").click();
+  await expect(white.locator("h1")).toHaveText("Your turn");
+  await expect(black.locator("h1")).toHaveText("Waiting for White");
+
+  async function checkGrid(page) {
+    const board = await page.locator(".board").boundingBox();
+    const side = board.width / 8;
+    const sizes = await page.locator(".square").evaluateAll((cells) =>
+      cells.map((cell) => {
+        const { width, height } = cell.getBoundingClientRect();
+        return [width, height];
+      }),
+    );
+    expect(sizes).toHaveLength(64);
+    // Fractional CSS pixel rounding can differ slightly between tracks.
+    expect(
+      Math.max(...sizes.flat().map((n) => Math.abs(n - side))),
+    ).toBeLessThan(0.1);
+  }
+  for (const page of [white, black]) await checkGrid(page);
+  for (const [player, uci] of [
+    [white, "c2c4"],
+    [black, "e7e5"],
+    [white, "d2d3"],
+  ]) {
+    await move(player, uci);
+    for (const page of [white, black]) {
+      await expect(page.locator("#meta")).toContainText(uci);
+      await checkGrid(page);
+    }
+  }
+  await black.close();
+});

@@ -10,7 +10,7 @@ header{padding-bottom:18px;margin-bottom:28px;border-bottom:1px solid var(--line
 .brand svg{width:38px;height:38px}
 small,footer,b{font:600 11px/1.4 monospace;letter-spacing:.12em;text-transform:uppercase}
 .layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);align-items:center;gap:clamp(30px,5vw,74px)}
-.board{width:100%;max-width:max(430px,calc(100svh - 222px));justify-self:center;display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:7px;overflow:hidden;box-shadow:0 10px 32px #1e342815;outline:1px solid #0002}
+.board{width:100%;max-width:max(430px,calc(100svh - 222px));justify-self:center;display:grid;grid-template:repeat(8,minmax(0,1fr)) / repeat(8,minmax(0,1fr));aspect-ratio:1;border-radius:7px;overflow:hidden;box-shadow:0 10px 32px #1e342815;outline:1px solid #0002}
 .turn{outline:4px solid #ce902c;outline-offset:4px}
 button,input{font:inherit;color:inherit;border-radius:7px;border:1px solid var(--line);padding:10px 14px;background:transparent;min-width:0;max-width:100%}
 button{cursor:pointer;font-weight:600;font-size:14px}
@@ -21,7 +21,7 @@ button.primary{background:var(--pine);color:white;padding:13px 24px;font-size:16
 button.primary:hover:enabled{background:#276c59}
 button.square{border:none;position:relative;display:grid;place-items:center;padding:0;border-radius:0;background:#f2e6cd;min-height:0}
 button.dark{background:#719388}
-.square svg{width:90%;height:auto;pointer-events:none}
+.square svg{position:absolute;inset:5%;width:90%;height:90%;pointer-events:none}
 .square:focus-visible{outline-offset:-4px;z-index:2}
 .square:enabled:hover,.square.selected{background:#f7ca71}
 .last{box-shadow:inset 0 0 0 4px #f9cb62b0}
