@@ -1,0 +1,53 @@
+# Correspondence
+
+Two people, one shared chess game. The server decides which moves are legal. A native Web Component displays the position and only enables the choices the server sends. No client libraries, accounts, bots or clocks.
+
+## Play locally
+
+Use Node.js 24 and npm. From the repository root run
+
+```sh
+npm ci
+npm run dev -- --ip 127.0.0.1 --port 8787
+```
+
+1. Open [the demo](http://127.0.0.1:8787/) and select **Create game**. White waits for an opponent.
+2. Copy the game link into a different browser profile or private window on the same machine. A second tab in the same profile resumes White. Select **Join as Black**. For another device use an HTTPS deployment reachable by both players.
+3. Select e2 and then e4. Only e3 and e4 should be marked. Black sees the board from the opposite direction. The current player gets a highlighted board, status announcement and page title. Closing the page stops notifications.
+4. Open **Developer panel** as Black. Simulate disconnect before a White move, then reconnect. Compare the revision, FEN, event history and JSON byte counts. **Resync** requests a fresh snapshot even when the revision matches.
+5. Return to **My games** in the original browser to resume a seat. **Resign** ends the game after confirmation.
+
+A link preview cannot take the empty seat. Anyone with the unused invitation can claim it. Each seat belongs to its browser profile on that origin. Clearing site data or losing that profile loses access. The invite cannot restore a claimed seat. After seven days without creation, first join, a move or resignation, the game expires. Reopening it does not extend its lifetime.
+
+## Embed
+
+Serve the files in public together and route /api/games on the same origin to the Worker. One element owns the page's game query parameter and invitation fragment. Use an origin you control. Other scripts running on that origin can read the locally saved credentials.
+
+```html
+<script type="module" src="/chess-game.js"></script>
+<chess-game api-base="/api/games"></chess-game>
+```
+
+The component imports view.js and chess-pieces.js. The demo uses demo.js to turn the element's boolean turnchange event into a tab title. The SVG module contains all twelve pieces. No game logic is required in the host.
+
+## Test and deploy
+
+```sh
+npm test
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright starts Wrangler automatically. Stop any unrelated server on 8787 first. Set CHROMIUM_PATH for a compatible preinstalled executable. Tests use local Durable Objects and leave test games under .wrangler. The browser suite uses separate contexts, a restarted persistent profile, touch and keyboard input, and direct protocol checks.
+
+For an optional Cloudflare deployment, review the Worker name and bindings in wrangler.jsonc, then use an account with Workers and SQLite Durable Objects enabled.
+
+```sh
+npx wrangler login
+npx wrangler deploy --dry-run
+npm run deploy
+```
+
+Only the final command publishes the Worker. Share the resulting HTTPS address. The Worker uses ordinary WebSockets so connected games can consume Durable Object duration. This is a small demonstrator. Review quotas, origin isolation, abuse controls and logging before wider use.
+
+See [protocol and lifecycle](docs/protocol.md) and the [original implementation brief](docs/Chess-Codex-Brief.md).

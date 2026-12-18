@@ -1,0 +1,237 @@
+import { test, expect } from "@playwright/test";
+const square = (p, s) => p.locator('[data-square="' + s + '"]');
+async function move(p, uci) {
+  await square(p, uci.slice(0, 2)).click();
+  await square(p, uci.slice(2)).click();
+  await expect(p.locator("#meta")).toContainText(uci);
+}
+test("invite, restricted moves, offline catchup, checkmate", async ({
+  page: w,
+  browser,
+}) => {
+  const b = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  w.on("pageerror", (e) => console.error(e.message));
+  await w.goto("/");
+  await w.locator("#create").click();
+  await expect(w.locator("#invite")).toBeVisible();
+  const link = await w.locator("input").inputValue();
+  await b.goto(link);
+  await expect(w.locator(".square:enabled")).toHaveCount(0);
+  await b.locator("#join").tap();
+  await expect(w.locator("h1")).toHaveText("Your turn");
+  await expect(b.locator(".square").nth(56)).toHaveAttribute(
+    "data-square",
+    "h8",
+  );
+  await expect(b.locator(".square:enabled")).toHaveCount(0);
+  await w.screenshot({ path: test.info().outputPath("board.png") });
+  await b.locator("summary").click();
+  await b.locator("#toggle").click();
+  await square(w, "f2").press("Enter");
+  await expect(w.locator(".target")).toHaveCount(2);
+  await square(w, "f3").press("Enter");
+  await expect(w.locator("#meta")).toContainText("f2f3");
+  await b.locator("#toggle").click();
+  await expect(b.locator("h1")).toHaveText("Your turn");
+  await b.locator("#sync").click();
+  await move(b, "e7e5");
+  await w.reload();
+  await move(w, "g2g4");
+  await move(b, "d8h4");
+  for (const p of [w, b]) {
+    await expect(p.locator("h1")).toHaveText("Black wins");
+    await expect(p.locator(".square:enabled")).toHaveCount(0);
+    await expect(p.locator("#info")).toContainText("Revision 5");
+  }
+  await b.close();
+});
+
+test("persistent seat after browser restart, lost join reply, third player and resignation", async ({
+  page: w,
+  browser,
+  playwright,
+  baseURL,
+}, info) => {
+  const dir = info.outputPath("profile");
+  const launch = () =>
+    playwright.chromium.launchPersistentContext(dir, {
+      executablePath: process.env.CHROMIUM_PATH,
+      args: ["--disable-gpu", "--no-zygote"],
+    });
+  await w.goto("/");
+  await w.locator("#create").click();
+  await expect(w.locator("#invite")).toBeVisible();
+  const link = await w.locator("input").inputValue();
+  let ctx = await launch();
+  try {
+    let b = await ctx.newPage();
+    await b.goto(link);
+    await b.route(
+      "**/join",
+      async (route) => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await b.locator("#join").click();
+    await expect(w.locator("h1")).toHaveText("Your turn");
+    await expect(b.locator("#err")).toContainText("retry");
+    await b.reload();
+    await expect(b.locator("h1")).toHaveText("Waiting for White");
+    await ctx.close();
+    await move(w, "e2e4");
+    ctx = await launch();
+    b = await ctx.newPage();
+    await b.goto(baseURL);
+    await b.locator("#saved button").click();
+    await expect(b.locator("h1")).toHaveText("Your turn");
+    const visitor = await browser.newPage();
+    await visitor.goto(link);
+    await visitor.locator("#join").click();
+    await expect(visitor.locator("h1")).toHaveText("Game full");
+    await visitor.close();
+    await b.locator("summary").click();
+    await expect(b.locator("#history")).toContainText("e2e4");
+    const secret = await b.evaluate(
+      () =>
+        JSON.parse(
+          localStorage.getItem(
+            Object.keys(localStorage).find((k) =>
+              k.startsWith("correspondence:"),
+            ),
+          ),
+        ).token,
+    );
+    expect((await b.locator("#log").textContent()).includes(secret)).toBe(
+      false,
+    );
+    w.once("dialog", (d) => d.accept());
+    await w.locator("#resign").click();
+    await expect(b.locator("h1")).toHaveText("Black wins");
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Worker gates, concurrent claims and WebSocket commands", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const path = "/api/games";
+  expect(
+    (
+      await request.post(path, { headers: { Origin: "https://example.org" } })
+    ).status(),
+  ).toBe(403);
+  await page.goto("/");
+  const results = await page.evaluate(async () => {
+    const post = (path, data) =>
+      fetch("/api/games" + path, {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+    const { gameId, token, invite } = await (await post("", {})).json();
+    const join = (claim) => post("/" + gameId + "/join", { claim, invite });
+    const claims = ["a".repeat(43), "b".repeat(43)];
+    const responses = await Promise.all(claims.map(join));
+    const black = claims[responses.findIndex((r) => r.ok)];
+    const socket = () =>
+      new WebSocket(
+        "ws://" + location.host + "/api/games/" + gameId + "/socket",
+      );
+    const one = (ws, type) =>
+      new Promise((resolve) =>
+        ws.addEventListener(type, resolve, { once: true }),
+      );
+    async function ask(ws, frame) {
+      const reply = one(ws, "message");
+      ws.send(JSON.stringify({ v: 1, ...frame }));
+      return JSON.parse((await reply).data);
+    }
+    async function probe(frame) {
+      const ws = socket();
+      await one(ws, "open");
+      const reply = await ask(ws, frame);
+      ws.close();
+      return reply.code;
+    }
+    const codes = [
+      await probe({ type: "auth", token: "x".repeat(43) }),
+      await probe({ v: 2, type: "auth", token }),
+      await probe({ type: "auth", token: "z".repeat(4100) }),
+    ];
+    const ws = socket(),
+      bs = socket();
+    await Promise.all([one(ws, "open"), one(bs, "open")]);
+    await ask(ws, { type: "auth", token });
+    await ask(bs, { type: "auth", token: black });
+    const cmd = { type: "move", uci: "e2e4", expectedRevision: 1 };
+    codes.push((await ask(bs, cmd)).code);
+    const frames = [];
+    ws.onmessage = (e) => frames.push(JSON.parse(e.data));
+    for (const uci of ["e2e5", "e2e4", "d2d4"])
+      ws.send(JSON.stringify({ v: 1, ...cmd, uci }));
+    while (frames.length < 5) await one(ws, "message");
+    ws.close();
+    bs.close();
+    return {
+      statuses: responses.map((r) => r.status).sort(),
+      codes,
+      replies: frames.map((f) => f.code || f.revision),
+    };
+  });
+  expect(results).toEqual({
+    statuses: [200, 409],
+    codes: [
+      "AUTH_FAILED",
+      "UNSUPPORTED_PROTOCOL",
+      "INVALID_REQUEST",
+      "NOT_YOUR_TURN",
+    ],
+    replies: ["ILLEGAL_MOVE", 1, 2, "STALE_REVISION", 2],
+  });
+});
+
+test("expired or missing game stops reconnecting, unauthenticated sockets time out", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("#create").click();
+  await expect(page.locator("#invite")).toBeVisible();
+  const reason = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const ws = new WebSocket(
+          "ws://" +
+            location.host +
+            "/api/games/" +
+            new URL(location.href).searchParams.get("game") +
+            "/socket",
+        );
+        ws.onclose = (e) => resolve(e.reason);
+      }),
+  );
+  expect(reason).toBe("AUTH_FAILED");
+  const missing = "x".repeat(22);
+  await page.evaluate(
+    (id) =>
+      localStorage.setItem(
+        "correspondence:" + id,
+        JSON.stringify({ token: "a".repeat(43), you: "white" }),
+      ),
+    missing,
+  );
+  await page.goto("/?game=" + missing);
+  await expect(page.locator("h1")).toHaveText("Game unavailable");
+  expect(
+    await page.evaluate(
+      (id) => localStorage.getItem("correspondence:" + id),
+      missing,
+    ),
+  ).toBeNull();
+});
