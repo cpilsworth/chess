@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { advance, start, snapshot, replay } from "./game.js";
+import { advance, start, snapshot, replay, replayFrames } from "./game.js";
 const encode = new TextEncoder();
 const idPattern = /^[\w-]{22}$/;
 const valid = (x) => typeof x === "string" && /^[\w-]{43}$/.test(x);
@@ -43,7 +43,7 @@ export default {
     if (req.headers.get("Origin") !== url.origin)
       return fail("INVALID_ORIGIN", 403);
     const match = url.pathname.match(
-      /^\/api\/games(?:\/([\w-]{22})\/(join|socket))?$/,
+      /^\/api\/games(?:\/([\w-]{22})\/(join|socket|replay))?$/,
     );
     if (!match) return fail("INVALID_REQUEST");
     const [, id, action] = match;
@@ -71,6 +71,10 @@ export default {
         data = await body(req);
       } catch {
         return fail("INVALID_REQUEST");
+      }
+      if (action === "replay") {
+        const frames = await game(id).publicReplay();
+        return frames ? json({ frames }) : fail("GAME_UNAVAILABLE", 404);
       }
       if (!action) {
         for (let i = 0; i < 3; i++) {
@@ -130,6 +134,10 @@ export class Game extends DurableObject {
   live() {
     const g = this.read();
     return g && g.expiresAt > Date.now() ? g : null;
+  }
+  publicReplay() {
+    const g = this.live();
+    return g ? replayFrames(g) : null;
   }
   async save(g) {
     // Called under the object input gate. Hold broadcasts until durable commit.

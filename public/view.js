@@ -55,7 +55,7 @@ pre{background:#17392f;color:#e0eae2;padding:16px;border-radius:8px;white-space:
 <button class="primary" hidden id="join">Join as Black</button>
 <div hidden id="invite"><input readonly aria-label="Game link"><div class="row"><button class="primary" id="copy">Copy game link</button><button id="share">Share</button></div></div>
 <div id="choice" class="row"></div>
-<div id="tools" hidden class="row"><button id="sync">Resync</button><button id="resign">Resign</button></div>
+<div id="tools" hidden class="row"><button id="sync">Resync</button><button id="resign">Resign</button><button id="copy-id">Copy game ID</button><small id="game-id" style="text-transform:none;letter-spacing:normal;user-select:all"></small></div>
 <div id="err" role="alert"></div>
 </aside></div>
 <footer><span id="meta">Standard chess · No clocks</span><a href="?" style="color:inherit">My games</a></footer>

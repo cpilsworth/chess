@@ -56,8 +56,10 @@ See [protocol and lifecycle](docs/protocol.md) and the [original implementation 
 
 Select **How it works →** on the game page or open [the local walkthrough](http://127.0.0.1:8787/how-it-works.html) while Wrangler is running. The presentation opens in its own tab. Use Play, the arrow keys or the step bar. On step 8, expand the inspector to compare the offline browser’s revision with the server’s. Advance once to see both positions converge.
 
-The presentation reads only static assets. It illustrates a sample game without sending moves or accessing browser credentials. Run `node scripts/walkthrough.js` after changes to the server snapshot format to regenerate public/example.json from src/game.js. The fixture contains public events and example player views only.
+With the game ID blank, the presentation reads only static assets. It illustrates a sample game without sending moves or accessing browser credentials. Run `node scripts/walkthrough.js` after changes to the server snapshot format to regenerate public/example.json from src/game.js. The fixture contains public events and example player views only.
 
 ## Formal verification
 
 The [TLA+ models and reproducible TLC checks](formal/README.md) cover a bounded game and two independently connected browsers. After installing the pinned Java tools, run `npm run verify:formal`. This also compares the JavaScript reducer with TLC and checks that four deliberately broken models fail. See the [results and limitations](formal/VerificationResults.md).
+
+For a real match, choose **Copy game ID** in the game controls, paste the full 22-character ID into **How it works** and select **Load replay**. You can also share `/how-it-works.html?game=ID`. Anyone with that ID can view the moves up to the time of loading. Only seat holders can play. Use the slider to inspect a revision, reload for newer moves, or select **Use example** to return to the illustrated walkthrough. The replay reconstructs positions and legal moves from accepted events. It cannot reproduce historical disconnections or rejected requests.

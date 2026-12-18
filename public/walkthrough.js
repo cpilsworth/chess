@@ -1,8 +1,9 @@
+import { describe, outcome } from "./replay.js";
 import { pieceSvg } from "./chess-pieces.js";
 const $ = (selector) => document.querySelector(selector);
 $("#logo").innerHTML = pieceSvg("n");
 // Revision is a game property. A step may change only the connection or UI.
-const steps = [
+const exampleSteps = [
   {
     rev: 0,
     chapter: "Storage",
@@ -129,7 +130,9 @@ function draw(seat, frame, step) {
         ? "Sending"
         : active
           ? "To move"
-          : "Connected";
+          : step.replay
+            ? "View"
+            : "Connected";
   panel.querySelector(".summary").innerHTML = frame
     ? "<span>Rev " +
       frame.revision +
@@ -189,17 +192,34 @@ function wire(id, label, away) {
           : "")) +
     "</svg>";
 }
-function present(frames) {
+function present(frames, replay = false) {
+  const steps = replay ? frames.map(describe) : exampleSteps;
+  const timeline = $("#timeline");
+  if (replay) {
+    $("#caption").textContent =
+      "Read-only replay · Reload to fetch newer moves";
+    $("#inspect p").textContent =
+      "The server reconstructed these views from accepted events. Connection changes and rejected commands were not recorded.";
+    $("#progress").hidden = true;
+    timeline.hidden = false;
+    timeline.max = frames.length - 1;
+    timeline.oninput = () => go(Number(timeline.value));
+    if (frames.length === 1)
+      timeline.disabled = $("#auto").disabled = $("#next").disabled = true;
+  }
+
   let current = 0,
     timer;
-  const buttons = steps.map((s, i) => {
-    const btn = document.createElement("button");
-    btn.title = s.title;
-    btn.setAttribute("aria-label", "Step " + (i + 1) + " · " + s.title);
-    btn.onclick = () => go(i);
-    $("#progress").append(btn);
-    return btn;
-  });
+  const buttons = replay
+    ? []
+    : steps.map((s, i) => {
+        const btn = document.createElement("button");
+        btn.title = s.title;
+        btn.setAttribute("aria-label", "Step " + (i + 1) + " · " + s.title);
+        btn.onclick = () => go(i);
+        $("#progress").append(btn);
+        return btn;
+      });
   function pause() {
     clearInterval(timer);
     timer = null;
@@ -210,7 +230,11 @@ function present(frames) {
     const s = steps[current],
       end = current === steps.length - 1;
     if (!automatic || end) pause();
-    const { events, white, black } = frames[s.rev];
+    const { white, black } = frames[s.rev];
+    const events = replay
+      ? frames.slice(0, s.rev + 1).map((f) => f.event)
+      : frames[s.rev].events;
+    timeline.value = current;
     const visibleBlack = s.offline ? frames[3].black : black;
     $("#prev").disabled = current === 0;
     $("#next").textContent = end ? "Restart ↺" : "Next →";
@@ -231,7 +255,7 @@ function present(frames) {
     wire("#right", black ? s.right : "Invite", !black || !!s.offline);
     $("#revision").textContent = "Revision " + s.rev + " · " + white.phase;
     $("#phase").textContent = white.result
-      ? "Black wins"
+      ? outcome(white.result)
       : white.turn
         ? white.turn === "white"
           ? "White to move"
@@ -248,11 +272,14 @@ function present(frames) {
             ? e.seat + " · " + e.uci
             : e.type === "create"
               ? "White creates"
-              : "Black joins",
+              : e.type === "resign"
+                ? e.seat + " resigns"
+                : "Black joins",
         );
         return li;
       }),
     );
+    $("#history").scrollTop = $("#history").scrollHeight;
     for (const [id, data] of [
       ["wdata", white],
       ["dbdata", events],
@@ -268,10 +295,16 @@ function present(frames) {
     if (timer) return pause();
     if (current === steps.length - 1) go(0);
     $("#auto").textContent = "Pause";
-    timer = setInterval(() => go(current + 1, true), 8500);
+    timer = setInterval(() => go(current + 1, true), replay ? 2500 : 8500);
   };
   document.addEventListener("keydown", (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (
+      e.target instanceof HTMLInputElement ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.altKey
+    )
+      return;
     if (e.key === "ArrowRight") go(current + 1);
     if (e.key === "ArrowLeft") go(current - 1);
   });
@@ -283,10 +316,52 @@ function present(frames) {
   });
   go(0);
 }
-fetch("/example.json")
-  .then((r) => r.json())
-  .then(present)
-  .catch(() => {
-    $("#copy").textContent =
-      "The example could not load. Reload this page to try again.";
-  });
+const input = $("#game");
+const valid = (id) => /^[a-zA-Z0-9_-]{22}$/.test(id);
+const invalid = "Enter the full 22-character game ID from Copy game ID.";
+$("#source").onsubmit = (e) => {
+  e.preventDefault();
+  const id = input.value.trim();
+  if (id && !valid(id)) {
+    $("#problem").textContent = invalid;
+    input.focus();
+    return;
+  }
+  location.assign(location.pathname + (id ? "?game=" + id : ""));
+};
+async function load() {
+  const id = new URLSearchParams(location.search).get("game")?.trim();
+  if (id) {
+    input.value = id;
+    $("#copy").textContent = "Loading saved moves…";
+    if (!valid(id)) $("#problem").textContent = invalid;
+    else
+      try {
+        const response = await fetch("/api/games/" + id + "/replay", {
+          method: "POST",
+          body: "{}",
+          signal: AbortSignal.timeout(20000),
+        });
+        if (response.ok) {
+          const { frames } = await response.json();
+          present(frames, true);
+          return;
+        }
+        $("#problem").textContent =
+          response.status === 404
+            ? "Game not found or expired."
+            : response.status === 429
+              ? "Too many requests. Please wait a minute."
+              : "Could not load this game.";
+      } catch {
+        $("#problem").textContent = "Could not load this game.";
+      }
+    $("#problem").textContent += " Showing the example.";
+  }
+  const response = await fetch("/example.json");
+  present(await response.json());
+}
+load().catch(() => {
+  $("#copy").textContent =
+    "The example could not load. Reload this page to try again.";
+});

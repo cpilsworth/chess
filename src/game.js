@@ -86,3 +86,37 @@ export function advance(g, seat, m, now = Date.now()) {
   next.events = [...g.events, event];
   return next;
 }
+
+// Replay only public events, once in order. Historical expiry times were
+// never recorded, so do not present the current deadline as a past value.
+export function replayFrames(game) {
+  const chess = new Chess();
+  const events = [];
+  const frames = [];
+  for (const { revision, type, seat, uci, result } of game.events) {
+    if (uci) chess.move(uci);
+    const outcome = result
+      ? { winner: result.winner, reason: result.reason }
+      : null;
+    const event = { revision, type, seat, uci };
+    if (outcome) event.result = outcome;
+    events.push(event);
+    const position = {
+      id: game.id,
+      events,
+      phase: outcome ? "finished" : revision === 0 ? "waiting" : "active",
+      result: outcome,
+      expiresAt: game.expiresAt,
+    };
+    const view = (player) => {
+      const { expiresAt, ...state } = snapshot(position, player, chess);
+      return state;
+    };
+    frames.push({
+      event,
+      white: view("white"),
+      black: revision === 0 ? null : view("black"),
+    });
+  }
+  return frames;
+}

@@ -73,3 +73,7 @@ sequenceDiagram
 ```
 
 The browser never automatically resends moves. Complete snapshots avoid delta gaps and local rule evaluation. Ignore older revisions, accept equal ones for repair. Visible clients ping every 30 seconds and reconnect if pong is missing for 10 seconds. Requests time out after 12 seconds. Reconnect uses jittered exponential backoff capped near 15 seconds. Returning to the tab requests sync. Neither socket state nor reads advance the game. An alarm checks the latest deadline before clearing expired storage.
+
+### Read-only replay
+
+The guide posts an empty JSON object to /api/games/ID/replay on the same origin. This read shares the POST rate limit. A valid ID grants read access, including for an ongoing match, without granting a seat. The response is uncached and contains a frames array. Each entry holds one public event and reconstructed white and black snapshots. Black is null before joining. Historical expiry times, rejected commands, connection history, credential hashes and invitations are omitted. The server does not change the revision, claim a seat or reset expiry. Missing and expired games return the same 404 GAME_UNAVAILABLE. The presentation fetches a point-in-time replay and opens no game socket.

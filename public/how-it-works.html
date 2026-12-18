@@ -13,6 +13,23 @@
       ><a href="/">← Back to chess</a>
     </header>
     <main>
+      <form id="source">
+        <label for="game">Game ID <span>(optional)</span></label>
+        <input
+          id="game"
+          placeholder="Paste a game ID"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          aria-describedby="privacy"
+        />
+        <button type="submit">Load replay</button>
+        <a href="/how-it-works.html">Use example</a>
+      </form>
+      <p id="privacy">
+        Anyone with the ID can replay the moves. Leave blank for the example.
+      </p>
+      <p id="problem" role="alert"></p>
       <nav aria-label="Presentation">
         <div class="controls">
           <strong id="step"></strong><span id="chapter"></span>
@@ -22,6 +39,14 @@
           ><button id="next">Next →</button>
         </div>
       </nav>
+      <input
+        type="range"
+        id="timeline"
+        min="0"
+        value="0"
+        aria-label="Game revision"
+        hidden
+      />
       <div id="progress" role="group" aria-label="Jump to step"></div>
       <section id="story" aria-live="polite" aria-atomic="true">
         <h1>How it works</h1>
@@ -86,9 +111,9 @@
         </div>
       </details>
       <footer>
-        Illustrative replay · No live game or credentials used<span
-          >Use ← and → to step through</span
-        >
+        <span id="caption"
+          >Illustrative replay · No live game or credentials used</span
+        ><span>Use ← and → to step through</span>
       </footer>
     </main>
   </body>

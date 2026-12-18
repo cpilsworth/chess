@@ -430,3 +430,66 @@ footer {
     font-size: 13px;
   }
 }
+#source {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 5px;
+}
+#source label {
+  font-weight: 600;
+  font-size: 14px;
+}
+#source span,
+#privacy {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+#game {
+  padding: 10px;
+  border: 1px solid #b9c5bc;
+  border-radius: 7px;
+  font: 14px monospace;
+  color: inherit;
+  background: #fffdf6;
+  min-width: 0;
+  flex: 1;
+  max-width: 330px;
+}
+#problem {
+  color: #932d16;
+}
+#timeline {
+  width: 100%;
+  accent-color: var(--ink);
+}
+#progress[hidden] {
+  display: none;
+}
+#history {
+  max-height: 10em;
+  overflow: auto;
+}
+#history li {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#caption {
+  display: inline;
+}
+@media (max-width: 560px) {
+  #source {
+    gap: 7px;
+  }
+  #source label {
+    width: 100%;
+  }
+  #game {
+    min-width: min(100%, 225px);
+  }
+  #source a {
+    font-size: 13px;
+  }
+}

@@ -67,3 +67,22 @@ test("promotion requires a choice", () => {
   for (const p of "qrbn")
     assert.equal(replay(move(g, "b7a8" + p)).get("a8").type, p);
 });
+
+test("replay frames expose only public fields and preserve a completed game", async () => {
+  const { replayFrames } = await import("../src/game.js");
+  const game = play("f2f3 e7e5 g2g4 d8h4");
+  game.white = "white-private";
+  game.black = "black-private";
+  game.invite = "invite-private";
+  game.events[1].claim = "claim-private";
+  const before = structuredClone(game);
+  const frames = replayFrames(game);
+  assert.deepEqual(game, before);
+  assert.ok(!JSON.stringify(frames).includes("-private"));
+  assert.equal(frames[0].black, null);
+  assert.equal(frames[1].white.legal.length, 20);
+  assert.equal(frames[1].black.legal.length, 0);
+  assert.equal(frames[5].black.result.winner, "black");
+  assert.equal(frames[5].white.fen, snapshot(game, "white").fen);
+  assert.equal(frames[5].white.expiresAt, undefined);
+});

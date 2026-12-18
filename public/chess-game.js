@@ -56,6 +56,17 @@ class ChessGame extends HTMLElement {
     $("#resign").onclick = () => {
       if (confirm("Resign this game?")) this.command("resign");
     };
+    $("#copy-id").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(this.gameId);
+        $("#copy-id").textContent = "ID copied";
+        setTimeout(() => {
+          $("#copy-id").textContent = "Copy game ID";
+        }, 1800);
+      } catch {
+        this.error("Select and copy the game ID shown below the controls.");
+      }
+    };
     $("#sync").onclick = () => this.sync();
     $("#toggle").onclick = () => {
       this.paused = !this.paused;
@@ -416,6 +427,7 @@ class ChessGame extends HTMLElement {
             ? "Select a piece, then a highlighted square."
             : "You can close this tab and resume in this browser."),
       );
+    $("#game-id").textContent = s.gameId;
     $("#meta").textContent =
       "Game " +
       s.gameId.slice(0, 7) +
