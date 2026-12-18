@@ -1,0 +1,404 @@
+[
+  {
+    "events": [
+      {
+        "revision": 0,
+        "type": "create"
+      }
+    ],
+    "white": {
+      "type": "state",
+      "v": 1,
+      "gameId": "example",
+      "revision": 0,
+      "phase": "waiting",
+      "you": "white",
+      "turn": null,
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "legal": [],
+      "inCheck": false,
+      "lastMove": null,
+      "result": null,
+      "expiresAt": "2026-12-25T12:00:00.000Z"
+    },
+    "black": null
+  },
+  {
+    "events": [
+      {
+        "revision": 0,
+        "type": "create"
+      },
+      {
+        "type": "join",
+        "revision": 1,
+        "seat": "black"
+      }
+    ],
+    "white": {
+      "type": "state",
+      "v": 1,
+      "gameId": "example",
+      "revision": 1,
+      "phase": "active",
+      "you": "white",
+      "turn": "white",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "legal": [
+        "a2a3",
+        "a2a4",
+        "b2b3",
+        "b2b4",
+        "c2c3",
+        "c2c4",
+        "d2d3",
+        "d2d4",
+        "e2e3",
+        "e2e4",
+        "f2f3",
+        "f2f4",
+        "g2g3",
+        "g2g4",
+        "h2h3",
+        "h2h4",
+        "b1a3",
+        "b1c3",
+        "g1f3",
+        "g1h3"
+      ],
+      "inCheck": false,
+      "lastMove": null,
+      "result": null,
+      "expiresAt": "2026-12-25T12:01:00.000Z"
+    },
+    "black": {
+      "type": "state",
+      "v": 1,
+      "gameId": "example",
+      "revision": 1,
+      "phase": "active",
+      "you": "black",
+      "turn": "white",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "legal": [],
+      "inCheck": false,
+      "lastMove": null,
+      "result": null,
+      "expiresAt": "2026-12-25T12:01:00.000Z"
+    }
+  },
+  {
+    "events": [
+      {
+        "revision": 0,
+        "type": "create"
+      },
+      {
+        "type": "join",
+        "revision": 1,
+        "seat": "black"
+      },
+      {
+        "type": "move",
+        "revision": 2,
+        "seat": "white",
+        "uci": "f2f3"
+      }
+    ],
+    "white": {
+      "type": "state",
+      "v": 1,
+      "gameId": "example",
+      "revision": 2,
+      "phase": "active",
+      "you": "white",
+      "turn": "black",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1",
+      "legal": [],
+      "inCheck": false,
+      "lastMove": "f2f3",
+      "result": null,
+      "expiresAt": "2026-12-25T12:02:00.000Z"
+    },
+    "black": {
+      "type": "state",
+      "v": 1,
+      "gameId": "example",
+      "revision": 2,
+      "phase": "active",
+      "you": "black",
+      "turn": "black",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1",
+      "legal": [
+        "b8c6",
+        "b8a6",
+        "g8h6",
+        "g8f6",
+        "a7a6",
+        "a7a5",
+        "b7b6",
+        "b7b5",
+        "c7c6",
+        "c7c5",
+        "d7d6",
+        "d7d5",
+        "e7e6",
+        "e7e5",
+        "f7f6",
+        "f7f5",
+        "g7g6",
+        "g7g5",
+        "h7h6",
+        "h7h5"
+      ],
+      "inCheck": false,
+      "lastMove": "f2f3",
+      "result": null,
+      "expiresAt": "2026-12-25T12:02:00.000Z"
+    }
+  },
+  {
+    "events": [
+      {
+        "revision": 0,
+        "type": "create"
+      },
+      {
+        "type": "join",
+        "revision": 1,
+        "seat": "black"
+      },
+      {
+        "type": "move",
+        "revision": 2,
+        "seat": "white",
+        "uci": "f2f3"
+      },
+      {
+        "type": "move",
+        "revision": 3,
+        "seat": "black",
+        "uci": "e7e5"
+      }
+    ],
+    "white": {
+      "type": "state",
+      "v": 1,
+      "gameId": "example",
+      "revision": 3,
+      "phase": "active",
+      "you": "white",
+      "turn": "white",
+      "fen": "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2",
+      "legal": [
+        "f3f4",
+        "a2a3",
+        "a2a4",
+        "b2b3",
+        "b2b4",
+        "c2c3",
+        "c2c4",
+        "d2d3",
+        "d2d4",
+        "e2e3",
+        "e2e4",
+        "g2g3",
+        "g2g4",
+        "h2h3",
+        "h2h4",
+        "b1a3",
+        "b1c3",
+        "e1f2",
+        "g1h3"
+      ],
+      "inCheck": false,
+      "lastMove": "e7e5",
+      "result": null,
+      "expiresAt": "2026-12-25T12:03:00.000Z"
+    },
+    "black": {
+      "type": "state",
+      "v": 1,
+      "gameId": "example",
+      "revision": 3,
+      "phase": "active",
+      "you": "black",
+      "turn": "white",
+      "fen": "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2",
+      "legal": [],
+      "inCheck": false,
+      "lastMove": "e7e5",
+      "result": null,
+      "expiresAt": "2026-12-25T12:03:00.000Z"
+    }
+  },
+  {
+    "events": [
+      {
+        "revision": 0,
+        "type": "create"
+      },
+      {
+        "type": "join",
+        "revision": 1,
+        "seat": "black"
+      },
+      {
+        "type": "move",
+        "revision": 2,
+        "seat": "white",
+        "uci": "f2f3"
+      },
+      {
+        "type": "move",
+        "revision": 3,
+        "seat": "black",
+        "uci": "e7e5"
+      },
+      {
+        "type": "move",
+        "revision": 4,
+        "seat": "white",
+        "uci": "g2g4"
+      }
+    ],
+    "white": {
+      "type": "state",
+      "v": 1,
+      "gameId": "example",
+      "revision": 4,
+      "phase": "active",
+      "you": "white",
+      "turn": "black",
+      "fen": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2",
+      "legal": [],
+      "inCheck": false,
+      "lastMove": "g2g4",
+      "result": null,
+      "expiresAt": "2026-12-25T12:04:00.000Z"
+    },
+    "black": {
+      "type": "state",
+      "v": 1,
+      "gameId": "example",
+      "revision": 4,
+      "phase": "active",
+      "you": "black",
+      "turn": "black",
+      "fen": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2",
+      "legal": [
+        "b8c6",
+        "b8a6",
+        "d8e7",
+        "d8f6",
+        "d8g5",
+        "d8h4",
+        "e8e7",
+        "f8e7",
+        "f8d6",
+        "f8c5",
+        "f8b4",
+        "f8a3",
+        "g8h6",
+        "g8f6",
+        "g8e7",
+        "a7a6",
+        "a7a5",
+        "b7b6",
+        "b7b5",
+        "c7c6",
+        "c7c5",
+        "d7d6",
+        "d7d5",
+        "f7f6",
+        "f7f5",
+        "g7g6",
+        "g7g5",
+        "h7h6",
+        "h7h5",
+        "e5e4"
+      ],
+      "inCheck": false,
+      "lastMove": "g2g4",
+      "result": null,
+      "expiresAt": "2026-12-25T12:04:00.000Z"
+    }
+  },
+  {
+    "events": [
+      {
+        "revision": 0,
+        "type": "create"
+      },
+      {
+        "type": "join",
+        "revision": 1,
+        "seat": "black"
+      },
+      {
+        "type": "move",
+        "revision": 2,
+        "seat": "white",
+        "uci": "f2f3"
+      },
+      {
+        "type": "move",
+        "revision": 3,
+        "seat": "black",
+        "uci": "e7e5"
+      },
+      {
+        "type": "move",
+        "revision": 4,
+        "seat": "white",
+        "uci": "g2g4"
+      },
+      {
+        "type": "move",
+        "revision": 5,
+        "seat": "black",
+        "uci": "d8h4",
+        "result": {
+          "winner": "black",
+          "reason": "checkmate"
+        }
+      }
+    ],
+    "white": {
+      "type": "state",
+      "v": 1,
+      "gameId": "example",
+      "revision": 5,
+      "phase": "finished",
+      "you": "white",
+      "turn": null,
+      "fen": "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+      "legal": [],
+      "inCheck": true,
+      "lastMove": "d8h4",
+      "result": {
+        "winner": "black",
+        "reason": "checkmate"
+      },
+      "expiresAt": "2026-12-25T12:05:00.000Z"
+    },
+    "black": {
+      "type": "state",
+      "v": 1,
+      "gameId": "example",
+      "revision": 5,
+      "phase": "finished",
+      "you": "black",
+      "turn": null,
+      "fen": "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+      "legal": [],
+      "inCheck": true,
+      "lastMove": "d8h4",
+      "result": {
+        "winner": "black",
+        "reason": "checkmate"
+      },
+      "expiresAt": "2026-12-25T12:05:00.000Z"
+    }
+  }
+]

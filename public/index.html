@@ -16,6 +16,21 @@
       padding: clamp(14px, 4vw, 52px);
     }
   </style>
-  <main><chess-game></chess-game></main>
+  <main>
+    <chess-game
+      ><a
+        slot="guide"
+        href="/how-it-works.html"
+        target="_blank"
+        rel="noopener"
+        style="
+          color: inherit;
+          font: 600 14px system-ui;
+          text-underline-offset: 4px;
+        "
+        >How it works →</a
+      ></chess-game
+    >
+  </main>
   <script type="module" src="/demo.js"></script>
 </html>

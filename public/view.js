@@ -45,7 +45,7 @@ pre{background:#17392f;color:#e0eae2;padding:16px;border-radius:8px;white-space:
 [hidden]{display:none!important}
 @media(max-width:720px){.layout{display:flex;flex-direction:column;gap:20px;align-items:stretch}header{margin-bottom:18px;padding-bottom:12px}.brand{font-size:22px}h1{margin:6px 0 10px}p{margin-bottom:12px}.row{gap:6px}}
 </style>
-<header><div class="brand">${pieceSvg("n")} Correspondence</div><small id="link">Two-player chess</small></header>
+<header><div class="brand">${pieceSvg("n")} Correspondence</div><div class="row"><small id="link">Two-player chess</small><slot name="guide"></slot></div></header>
 <div class="layout">
 <div class="board" role="group" aria-label="Chessboard"></div>
 <aside>

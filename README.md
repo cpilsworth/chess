@@ -51,3 +51,9 @@ npm run deploy
 Only the final command publishes the Worker. Share the resulting HTTPS address. The Worker uses ordinary WebSockets so connected games can consume Durable Object duration. This is a small demonstrator. Review quotas, origin isolation, abuse controls and logging before wider use.
 
 See [protocol and lifecycle](docs/protocol.md) and the [original implementation brief](docs/Chess-Codex-Brief.md).
+
+## How it works presentation
+
+Select **How it works →** on the game page or open [the local walkthrough](http://127.0.0.1:8787/how-it-works.html) while Wrangler is running. The presentation opens in its own tab. Use Play, the arrow keys or the step bar. On step 8, expand the inspector to compare the offline browser’s revision with the server’s. Advance once to see both positions converge.
+
+The presentation reads only static assets. It illustrates a sample game without sending moves or accessing browser credentials. Run `node scripts/walkthrough.js` after changes to the server snapshot format to regenerate public/example.json from src/game.js. The fixture contains public events and example player views only.

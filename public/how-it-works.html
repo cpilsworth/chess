@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How it works · Correspondence</title>
+    <link rel="stylesheet" href="/walkthrough.css" />
+    <script type="module" src="/walkthrough.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"><span id="logo"></span>Correspondence</a
+      ><a href="/">← Back to chess</a>
+    </header>
+    <main>
+      <nav aria-label="Presentation">
+        <div class="controls">
+          <strong id="step"></strong><span id="chapter"></span>
+        </div>
+        <div class="controls">
+          <button id="prev">← Back</button><button id="auto">Play</button
+          ><button id="next">Next →</button>
+        </div>
+      </nav>
+      <div id="progress" role="group" aria-label="Jump to step"></div>
+      <section id="story" aria-live="polite" aria-atomic="true">
+        <h1>How it works</h1>
+        <p id="copy">Loading the example game…</p>
+      </section>
+      <noscript>Enable JavaScript to step through this example.</noscript>
+      <section
+        class="network"
+        aria-label="Game state across browsers and server"
+      >
+        <article id="white">
+          <div class="seat">
+            <h2>White</h2>
+            <span></span>
+          </div>
+          <div class="board" role="img"></div>
+          <div class="summary"></div>
+        </article>
+        <div id="left" class="wire"></div>
+        <article id="server">
+          <div class="overline">Cloudflare Worker</div>
+          <h2>Durable Object</h2>
+          <div class="phase">
+            <small id="revision"></small><strong id="phase"></strong>
+          </div>
+          <div class="overline">SQLite · Event history</div>
+          <ol id="history"></ol>
+        </article>
+        <div id="right" class="wire"></div>
+        <article id="black">
+          <div class="seat">
+            <h2>Black</h2>
+            <span></span>
+          </div>
+          <div class="board" role="img"></div>
+          <div class="summary"></div>
+        </article>
+      </section>
+      <div class="trace">
+        <strong id="kind"></strong><code id="message"></code>
+      </div>
+      <details id="inspect">
+        <summary>Inspect the stored events and browser snapshots</summary>
+        <p>
+          These example snapshots come from the server’s chess rules. The event
+          list excludes private credentials. A disconnected browser shows its
+          last received snapshot.
+        </p>
+        <div class="data">
+          <section>
+            <h3>White browser</h3>
+            <pre id="wdata"></pre>
+          </section>
+          <section>
+            <h3>Stored events</h3>
+            <pre id="dbdata"></pre>
+          </section>
+          <section>
+            <h3>Black browser</h3>
+            <pre id="bdata"></pre>
+          </section>
+        </div>
+      </details>
+      <footer>
+        Illustrative replay · No live game or credentials used<span
+          >Use ← and → to step through</span
+        >
+      </footer>
+    </main>
+  </body>
+</html>
