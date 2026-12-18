@@ -1,3 +1,4 @@
+import { validKey, verify } from "./keys.js";
 import { Diagnostics, commandFields } from "./diagnostics.js";
 import { DurableObject } from "cloudflare:workers";
 import { advance, start, snapshot, replay, replayFrames } from "./game.js";
@@ -73,36 +74,26 @@ export default {
       } catch {
         return fail("INVALID_REQUEST");
       }
-      if (action === "diagnostics") {
-        if (!valid(data?.token)) return fail("AUTH_FAILED", 403);
-        const debug = await game(id).debugHistory(await hash(data.token));
-        return debug ? json(debug) : fail("AUTH_FAILED", 403);
-      }
+      if (action === "diagnostics") return fail("AUTH_FAILED", 403);
       if (action === "replay") {
         const frames = await game(id).publicReplay();
         return frames ? json({ frames }) : fail("GAME_UNAVAILABLE", 404);
       }
+      if (!(await validKey(data?.key))) return fail("INVALID_REQUEST");
       if (!action) {
         for (let i = 0; i < 3; i++) {
           const gameId = random(16),
-            token = random(32),
             invite = random(32);
-          if (
-            await game(gameId).create(
-              gameId,
-              await hash(token),
-              await hash(invite),
-            )
-          )
-            return json({ gameId, token, invite }, 201);
+          if (await game(gameId).create(gameId, data.key, await hash(invite)))
+            return json({ gameId, invite }, 201);
         }
         return fail("TEMPORARY_FAILURE", 503);
       }
-      if (!valid(data?.invite) || !valid(data?.claim))
-        return fail("INVALID_REQUEST");
+      if (!valid(data?.invite)) return fail("INVALID_REQUEST");
       const code = await game(id).join(
         await hash(data.invite),
-        await hash(data.claim),
+        data.key,
+        valid(data.legacy) ? await hash(data.legacy) : null,
       );
       return code
         ? fail(
@@ -125,6 +116,7 @@ function close(ws, code) {
 export class Game extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    this.challenges = new WeakMap();
     this.trace = new Diagnostics(ctx.storage.sql);
     this.peers = this.trace.peers;
     this.store = ctx.storage;
@@ -145,11 +137,6 @@ export class Game extends DurableObject {
   publicReplay() {
     const g = this.live();
     return g ? replayFrames(g) : null;
-  }
-  debugHistory(digest) {
-    const g = this.live();
-    if (!g || (digest !== g.white && digest !== g.black)) return null;
-    return { frames: replayFrames(g), timeline: this.trace.list() };
   }
   async save(g, peer) {
     // Called under the object input gate. Hold broadcasts until durable commit.
@@ -174,9 +161,10 @@ export class Game extends DurableObject {
       return true;
     });
   }
-  join(invite, claim) {
+  join(invite, claim, legacy) {
     return this.ctx.blockConcurrencyWhile(async () => {
       const g = this.live();
+      if (legacy && g?.black === legacy && g.invite === invite) return null;
       const next = advance(g, "black", { type: "join", invite, claim });
       if (typeof next === "string") return next;
       if (next !== g) await this.save(next);
@@ -249,11 +237,42 @@ export class Game extends DurableObject {
     const peer = this.peers.get(ws);
     const seat = peer?.seat;
     if (!seat) {
-      if (m.type !== "auth" || !valid(m.token)) return close(ws, "AUTH_FAILED");
-      const digest = await hash(m.token);
-      const role =
-        digest === g.white ? "white" : digest === g.black ? "black" : null;
-      if (!role) return close(ws, "AUTH_FAILED");
+      if (m.type === "hello" && !this.challenges.has(ws)) {
+        const nonce = random(32);
+        this.challenges.set(ws, nonce);
+        return send(ws, { type: "challenge", nonce });
+      }
+      const nonce = this.challenges.get(ws);
+      this.challenges.delete(ws);
+      if (
+        m.type !== "auth" ||
+        !(await verify(g.id, m, nonce)) ||
+        ws.readyState !== 1
+      )
+        return close(ws, "AUTH_FAILED");
+      const role = m.seat;
+      if (g[role] !== m.key) {
+        // Existing seats can migrate once. Retry after a lost reply uses the bound key.
+        if (
+          m.purpose !== "play" ||
+          !valid(m.legacy) ||
+          g[role] !== (await hash(m.legacy))
+        )
+          return close(ws, "AUTH_FAILED");
+        g[role] = m.key;
+        this.store.sql.exec(
+          "UPDATE game SET data=? WHERE id=1",
+          JSON.stringify(g),
+        );
+      }
+      if (m.purpose === "diagnostics") {
+        send(ws, {
+          type: "diagnostics",
+          frames: replayFrames(g),
+          timeline: this.trace.list(),
+        });
+        return ws.close(1000, "complete");
+      }
       this.trace.connect(ws, role, g);
       return this.deliver(ws, g, "auth");
     }

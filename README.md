@@ -19,16 +19,22 @@ npm run dev -- --ip 127.0.0.1 --port 8787
 
 A link preview cannot take the empty seat. Anyone with the unused invitation can claim it. Each seat belongs to its browser profile on that origin. Clearing site data or losing that profile loses access. The invite cannot restore a claimed seat. After seven days without creation, first join, a move or resignation, the game expires. Reopening it does not extend its lifetime.
 
+## Upgrading existing games
+
+Deploy the Worker and browser assets together. Reload the game in the original browser profile. On first successful connection, the old seat token authorises one key registration. The server replaces the stored token hash and the browser removes the old token after receiving state. Until migration, anyone holding that old credential could register first. Refresh old clients before playing or opening the debugger.
+
+Private keys remain in the browser’s IndexedDB database `correspondence-keys` in the `seats` store. The game list, public key reference and any pending invitation remain in localStorage. Clearing either store can permanently lose a seat. There is no cross-device recovery. Server expiry does not remotely clear browser data.
+
 ## Embed
 
-Serve the files in public together and route /api/games on the same origin to the Worker. One element owns the page's game query parameter and invitation fragment. Use an origin you control. Other scripts running on that origin can read the locally saved credentials.
+Serve the files in public together and route /api/games on the same origin to the Worker. One element owns the page's game query parameter and invitation fragment. Use an origin you control. Use HTTPS or localhost. Each seat uses its own non-extractable Web Crypto signing key stored in IndexedDB. Copying localStorage alone cannot resume a signed seat. Code running on the same origin can still ask the browser to sign. This does not provide hardware binding or protect against malicious same-origin scripts.
 
 ```html
 <script type="module" src="/chess-game.js"></script>
 <chess-game api-base="/api/games"></chess-game>
 ```
 
-The component imports view.js and chess-pieces.js. The demo uses demo.js to turn the element's boolean turnchange event into a tab title. The SVG module contains all twelve pieces. No game logic is required in the host.
+The component imports keys.js, view.js and chess-pieces.js. The demo uses demo.js to turn the element's boolean turnchange event into a tab title. The SVG module contains all twelve pieces. No game logic is required in the host.
 
 ## Test and deploy
 

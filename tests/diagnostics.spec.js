@@ -15,12 +15,7 @@ test("private time travel tracks rejected commands, offline views and resync wit
   const read = () =>
     w.evaluate(async () => {
       const game = document.querySelector("chess-game");
-      return (
-        await fetch("/api/games/" + game.gameId + "/diagnostics", {
-          method: "POST",
-          body: JSON.stringify({ token: game.record.token }),
-        })
-      ).json();
+      return (await import("/keys.js")).diagnostics(game.gameId);
     });
   await expect
     .poll(async () => (await read()).timeline.at(-1).seen.black)
@@ -93,7 +88,7 @@ test("private time travel tracks rejected commands, offline views and resync wit
   ).toEqual([0, 1, 2]);
   for (const p of [w, b]) {
     const token = await p.evaluate(
-      () => document.querySelector("chess-game").record.token,
+      () => document.querySelector("chess-game").record.key,
     );
     expect(payload.includes(token)).toBe(false);
   }

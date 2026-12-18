@@ -1,3 +1,4 @@
+import { diagnostics } from "./keys.js";
 import { diagnosticSteps, mountDebugger } from "./debugger.js";
 import { describe, outcome } from "./replay.js";
 import { pieceSvg } from "./chess-pieces.js";
@@ -12,16 +13,17 @@ const exampleSteps = [
     copy: "White creates a game. A Cloudflare Worker uses the random game ID to find a Durable Object dedicated to this match. It saves the first event in SQLite, alongside the phase, credential hashes, result and expiry time.",
     kind: "White → Worker",
     message:
-      "POST /api/games  →  game ID + private White token + single-use invitation",
+      "POST /api/games  →  game ID + registered White key + single-use invitation",
     left: "Create",
   },
   {
     rev: 1,
     chapter: "Connections",
     title: "Two browsers join the same game",
-    copy: "Black claims the invitation. Each browser keeps its own seat token in localStorage and authenticates over a separate WebSocket. The server sends both players the same position, but only White gets the 20 opening moves.",
+    copy: "Black claims the invitation. Each browser signs a fresh WebSocket challenge with its non-extractable key from IndexedDB. The server sends both players the same position, but only White gets the 20 opening moves.",
     kind: "Each browser → server",
-    message: '{"v":1,"type":"auth","token":"<private seat token>"}',
+    message:
+      '{"v":1,"type":"auth","seat":"black","purpose":"play","key":"<public key>","signature":"<signature>"}',
     left: "State",
     right: "Join",
   },
@@ -89,7 +91,7 @@ const exampleSteps = [
     rev: 4,
     chapter: "Recovery",
     title: "Black catches up in one message",
-    copy: "Black reconnects and authenticates with the saved seat token. The server sends the entire current position and Black’s legal moves. The browser replaces its old state without replaying missed commands. The game revision stays at 4.",
+    copy: "Black reconnects and authenticates with the saved signing key. The server sends the entire current position and Black’s legal moves. The browser replaces its old state without replaying missed commands. The game revision stays at 4.",
     kind: "Server → Black",
     message: "state   ·   revision 4   ·   turn black   ·   lastMove g2g4",
     right: "State",
@@ -389,18 +391,7 @@ async function load() {
       new URLSearchParams(location.search).get("debug") === "1"
     ) {
       try {
-        const token = JSON.parse(
-          localStorage.getItem("correspondence:" + id),
-        )?.token;
-        if (!token) throw Error("seat");
-        const r = await fetch("/api/games/" + id + "/diagnostics", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-          signal: AbortSignal.timeout(20000),
-        });
-        if (!r.ok) throw Error(r.status === 403 ? "seat" : "load");
-        const { frames, timeline } = await r.json();
+        const { frames, timeline } = await diagnostics(id);
         if (timeline.length) present(frames, true, timeline);
         else {
           $("#problem").textContent =

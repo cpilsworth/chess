@@ -1,3 +1,4 @@
+import { newKey, proof, removeKey } from "./keys.js";
 import { view } from "./view.js";
 import { pieceSvg } from "./chess-pieces.js";
 const prefix = "correspondence:";
@@ -11,11 +12,6 @@ const names = {
   q: "queen",
 };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const random = () =>
-  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
 const load = (id) => JSON.parse(localStorage.getItem(prefix + id));
 const url = (id, invite) =>
   location.origin +
@@ -151,6 +147,7 @@ class ChessGame extends HTMLElement {
     localStorage.setItem(prefix + this.gameId, JSON.stringify(this.record));
   }
   unavailable() {
+    if (this.record?.key) removeKey(this.record.key).catch(() => {});
     if (this.gameId) localStorage.removeItem(prefix + this.gameId);
     this.terminal = true;
     this.stop();
@@ -171,7 +168,7 @@ class ChessGame extends HTMLElement {
         // Persist the claim before sending so a lost response is safely retryable.
         this.record = load(this.gameId) || {
           you: "black",
-          token: random(),
+
           invite: this.invite,
           pending: true,
         };
@@ -179,8 +176,10 @@ class ChessGame extends HTMLElement {
           location.replace(url(this.gameId));
           return;
         }
+        this.record.key ??= await newKey();
         this.save();
       }
+      const key = join ? this.record.key : await newKey();
       const response = await fetch(
         this.api + (join ? "/" + this.gameId + "/join" : ""),
         {
@@ -188,8 +187,8 @@ class ChessGame extends HTMLElement {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
             join
-              ? { claim: this.record.token, invite: this.record.invite }
-              : {},
+              ? { key, legacy: this.record.token, invite: this.record.invite }
+              : { key },
           ),
           signal: AbortSignal.timeout(12000),
         },
@@ -201,6 +200,7 @@ class ChessGame extends HTMLElement {
           join &&
           ["GAME_FULL", "INVALID_INVITE", "INVALID_REQUEST"].includes(data.code)
         ) {
+          removeKey(key).catch(() => {});
           localStorage.removeItem(prefix + this.gameId);
           btn.hidden = true;
           this.describe(
@@ -216,7 +216,7 @@ class ChessGame extends HTMLElement {
         delete this.record.invite;
       } else {
         this.gameId = data.gameId;
-        this.record = { you: "white", token: data.token, invite: data.invite };
+        this.record = { you: "white", key, invite: data.invite };
       }
       this.save();
       history.replaceState(null, "", url(this.gameId));
@@ -269,15 +269,35 @@ class ChessGame extends HTMLElement {
     ws.onopen = () => {
       if (ws === this.ws) {
         this.status("Authenticating");
-        this.send({ type: "auth", token: this.record.token });
+        this.send({ type: "hello" });
       }
     };
     ws.onclose = () => {
       if (ws === this.ws) this.recover();
     };
-    ws.onmessage = (e) => {
+    ws.onmessage = async (e) => {
       if (ws !== this.ws) return;
       const m = JSON.parse(e.data);
+      if (m.type === "challenge") {
+        try {
+          if (!this.record.key && this.record.token) {
+            this.record.key = await newKey();
+            this.save();
+          }
+          const auth = await proof(this.gameId, this.record, m.nonce);
+          if (ws === this.ws) this.send(auth);
+        } catch {
+          if (ws !== this.ws) return;
+          this.terminal = true;
+          this.stop();
+          this.status("Disconnected");
+          this.describe(
+            "Cannot resume",
+            "This browser could not access the original signing key.",
+          );
+        }
+        return;
+      }
       this.log("←", m);
       if (m.type === "error") {
         this.error(m.code.replaceAll("_", " "));
@@ -318,6 +338,7 @@ class ChessGame extends HTMLElement {
       clearTimeout(this.deadline);
       this.attempt = 0;
       this.state = m;
+      delete this.record.token;
       this.record.expiresAt = m.expiresAt;
       if (m.phase !== "waiting") delete this.record.invite;
       try {

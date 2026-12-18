@@ -104,7 +104,7 @@ test("persistent seat after browser restart, lost join reply, third player and r
               k.startsWith("correspondence:"),
             ),
           ),
-        ).token,
+        ).key,
     );
     expect((await b.locator("#log").textContent()).includes(secret)).toBe(
       false,
@@ -135,9 +135,12 @@ test("Worker gates, concurrent claims and WebSocket commands", async ({
         method: "POST",
         body: JSON.stringify(data),
       });
-    const { gameId, token, invite } = await (await post("", {})).json();
-    const join = (claim) => post("/" + gameId + "/join", { claim, invite });
-    const claims = ["a".repeat(43), "b".repeat(43)];
+    const { newKey, proof } = await import("/keys.js");
+    const key = await newKey();
+    const { gameId, invite } = await (await post("", { key })).json();
+    const join = (claim) =>
+      post("/" + gameId + "/join", { key: claim, invite });
+    const claims = [await newKey(), await newKey()];
     const responses = await Promise.all(claims.map(join));
     const black = claims[responses.findIndex((r) => r.ok)];
     const socket = () =>
@@ -162,14 +165,26 @@ test("Worker gates, concurrent claims and WebSocket commands", async ({
     }
     const codes = [
       await probe({ type: "auth", token: "x".repeat(43) }),
-      await probe({ v: 2, type: "auth", token }),
+      await probe({ v: 2, type: "auth" }),
       await probe({ type: "auth", token: "z".repeat(4100) }),
     ];
     const ws = socket(),
       bs = socket();
     await Promise.all([one(ws, "open"), one(bs, "open")]);
-    await ask(ws, { type: "auth", token });
-    await ask(bs, { type: "auth", token: black });
+    async function login(socket, you, key) {
+      const { nonce } = await ask(socket, { type: "hello" });
+      const signed = await proof(gameId, { you, key }, nonce);
+      if ((await ask(socket, signed)).type !== "state")
+        throw Error("Login failed");
+      return signed;
+    }
+    const signed = await login(ws, "white", key);
+    await login(bs, "black", black);
+    const duplicate = socket();
+    await one(duplicate, "open");
+    await ask(duplicate, { type: "hello" });
+    if ((await ask(duplicate, signed)).code !== "AUTH_FAILED")
+      throw Error("Replay accepted");
     const cmd = { type: "move", uci: "e2e4", expectedRevision: 1 };
     codes.push((await ask(bs, cmd)).code);
     const frames = [];
@@ -279,4 +294,50 @@ test("all 64 squares stay equal as pieces enter empty ranks", async ({
     }
   }
   await black.close();
+});
+
+test("private signing key cannot be exported and copying localStorage cannot resume White", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/");
+  await page.locator("#create").click();
+  await expect(page.locator("#invite")).toBeVisible();
+  const record = await page.evaluate(async () => {
+    const g = document.querySelector("chess-game");
+    const db = await new Promise((resolve) => {
+      const r = indexedDB.open("correspondence-keys");
+      r.onsuccess = () => resolve(r.result);
+    });
+    const key = await new Promise((resolve) => {
+      const r = db.transaction("seats").objectStore("seats").get(g.record.key);
+      r.onsuccess = () => resolve(r.result);
+    });
+    db.close();
+    let blocked = false;
+    try {
+      await crypto.subtle.exportKey("pkcs8", key);
+    } catch {
+      blocked = true;
+    }
+    return {
+      id: g.gameId,
+      metadata: g.record,
+      extractable: key.extractable,
+      blocked,
+    };
+  });
+  expect(record.extractable).toBe(false);
+  expect(record.blocked).toBe(true);
+  expect(record.metadata.token).toBeUndefined();
+  const copy = await browser.newPage();
+  await copy.goto(new URL("/", page.url()).href);
+  await copy.evaluate(
+    ({ id, metadata }) =>
+      localStorage.setItem("correspondence:" + id, JSON.stringify(metadata)),
+    record,
+  );
+  await copy.goto(page.url());
+  await expect(copy.locator("h1")).toHaveText("Cannot resume");
+  await copy.close();
 });

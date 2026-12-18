@@ -1,6 +1,6 @@
 # Protocol v1
 
-Each game ID selects one Durable Object. Its SQLite row holds the ordered events, credential hashes, phase, result and expiry. The rules engine replays UCI moves from the start, preserving repetition history. Every accepted mutation commits before broadcast. Each socket sees its own legal list. Messages use JSON and the server rejects incoming bodies or frames over 4096 bytes.
+Each game ID selects one Durable Object. Its SQLite row holds the ordered events, registered public keys, invitation hash, phase, result and expiry. The rules engine replays UCI moves from the start, preserving repetition history. Every accepted mutation commits before broadcast. Each socket sees its own legal list. Messages use JSON and the server rejects incoming bodies or frames over 4096 bytes.
 
 ```mermaid
 stateDiagram-v2
@@ -18,7 +18,9 @@ stateDiagram-v2
 
 ### Seat acquisition
 
-POST /api/games with an empty JSON object returns gameId, token and invite. IDs use 16 random bytes. Credentials use 32 random bytes. All are unpadded base64url. The browser shares only ?game=ID#invite=INVITE. POST /api/games/ID/join sends invite and a newly generated private claim. The winning claim doubles as Black's token. A pending join saved before the request can repeat that exact POST after a lost reply. A different valid claimant gets GAME_FULL. Only the first claim advances the revision. Both players store credentials under correspondence:ID in localStorage. Never share this record.
+Generate a fresh Web Crypto ECDSA P-256 key pair per seat with extractable=false. Persist the private CryptoKey in IndexedDB using structured cloning. Export only the raw uncompressed public point, encoded in standard base64. POST /api/games with key returns gameId and invite. The game ID uses 16 random bytes and the invitation uses 32, both unpadded base64url. Share only ?game=ID#invite=INVITE. POST /api/games/ID/join sends invite and Black's key. A pending join persists its key reference before posting so the browser can retry after a lost reply. A different valid claimant gets GAME_FULL.
+
+Previously registered token hashes are eligible for a one-time upgrade during signed play authentication. The browser persists the new key before submitting the legacy token. The Worker checks the signature and token digest under the object input gate, then replaces the digest without adding an event, moving the deadline or incrementing the game revision. A later connection requires the registered key. The browser discards the legacy token after the first authenticated snapshot. Private diagnostics cannot trigger migration.
 
 Same-origin POSTs share a configured limit of 60 per IP per minute at each Cloudflare location. HTTP failures carry code and message. Statuses include 400 invalid input, 403 invalid origin or invite, 404 unavailable game, 409 full, 429 limit and 503 temporary failure.
 
@@ -37,10 +39,12 @@ stateDiagram-v2
   Authenticating --> Stopped: Invalid seat or expired game
 ```
 
-Connect to /api/games/ID/socket over WSS in deployment. Send auth within five seconds. Examples below are independent frames. The token is a placeholder.
+Connect to /api/games/ID/socket over WSS in deployment. Complete authentication within five seconds. The client sends hello. The server sends a fresh 32-byte random nonce bound to that socket. The browser signs UTF-8 JSON.stringify(["chess-v1",gameId,seat,purpose,nonce]) using ECDSA with SHA-256. Encode the raw signature in standard base64. The server consumes the challenge on the first attempt and verifies the signature and seat binding. Passwordless authentication applies at connection time. Reconnects always require a new signature.
 
 ```json
-{"v":1,"type":"auth","token":"<private token>"}
+{"v":1,"type":"hello"}
+{"v":1,"type":"challenge","nonce":"<server nonce>"}
+{"v":1,"type":"auth","purpose":"play","seat":"white","key":"<public point>","signature":"<signature>"}
 {"v":1,"type":"move","expectedRevision":1,"uci":"e2e4"}
 {"v":1,"type":"sync"}
 {"v":1,"type":"history","afterRevision":-1}
@@ -80,7 +84,7 @@ The guide posts an empty JSON object to /api/games/ID/replay on the same origin.
 
 ### Private diagnostics
 
-The debugger opens /how-it-works.html?game=ID&debug=1. The URL contains no seat secret. The page reads the current seat token from same-origin storage and sends it in the JSON body of POST /api/games/ID/diagnostics. The Worker validates origin, rate and size, then compares the token digest to the stored seats. Missing, expired and unauthorised access returns 403. The uncached response contains replay frames plus a timeline. Neither the public replay endpoint nor the game history socket response includes this trace.
+The debugger opens /how-it-works.html?game=ID&debug=1. The URL contains no seat secret. The page opens a separate socket using the signed challenge above with purpose diagnostics. After verification the Worker sends one diagnostics frame containing replay frames and timeline, then closes the socket without registering a player connection. The old HTTP diagnostics endpoint rejects bearer tokens. Neither the public replay endpoint nor the game history socket response includes this trace.
 
 The Durable Object appends rows to a separate SQLite diagnostics table. The sequence number orders events when UTC timestamps coincide. The game revision identifies the corresponding committed position. The commit row is written in the same transaction as the game. Other diagnostics never increment game revision or extend expiry. The latest 1,000 rows are retained. Every row records socket counts and the latest reported revision for each seat, so a trimmed prefix is unnecessary for inspection.
 
