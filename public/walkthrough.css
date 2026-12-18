@@ -493,3 +493,64 @@ footer {
     font-size: 13px;
   }
 }
+#debug-controls:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 14px;
+}
+#range {
+  margin-right: auto;
+  font-size: 14px;
+}
+#journal {
+  margin: 18px 0;
+  padding: 16px;
+  background: #fffdf6;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#journal label {
+  font-weight: 600;
+  margin-right: 16px;
+}
+#filter {
+  font: inherit;
+  max-width: 100%;
+  color: inherit;
+  background: transparent;
+  padding: 4px;
+  border-radius: 6px;
+}
+#records {
+  position: relative;
+  max-height: 220px;
+  overflow: auto;
+  margin-top: 10px;
+}
+#records button {
+  width: 100%;
+  white-space: pre-wrap;
+  text-align: left;
+  font: 13px/1.45 monospace;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  padding: 9px;
+}
+#records [data-type="reject"] {
+  color: #9d3422;
+}
+#records button[aria-current] {
+  background: var(--ink);
+  color: #fff;
+}
+.empty strong {
+  font-size: clamp(11px, 2vw, 16px);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#delta {
+  font: 600 13px/1.5 monospace;
+  margin: 10px 0;
+}

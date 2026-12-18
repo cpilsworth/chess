@@ -77,3 +77,22 @@ The browser never automatically resends moves. Complete snapshots avoid delta ga
 ### Read-only replay
 
 The guide posts an empty JSON object to /api/games/ID/replay on the same origin. This read shares the POST rate limit. A valid ID grants read access, including for an ongoing match, without granting a seat. The response is uncached and contains a frames array. Each entry holds one public event and reconstructed white and black snapshots. Black is null before joining. Historical expiry times, rejected commands, connection history, credential hashes and invitations are omitted. The server does not change the revision, claim a seat or reset expiry. Missing and expired games return the same 404 GAME_UNAVAILABLE. The presentation fetches a point-in-time replay and opens no game socket.
+
+### Private diagnostics
+
+The debugger opens /how-it-works.html?game=ID&debug=1. The URL contains no seat secret. The page reads the current seat token from same-origin storage and sends it in the JSON body of POST /api/games/ID/diagnostics. The Worker validates origin, rate and size, then compares the token digest to the stored seats. Missing, expired and unauthorised access returns 403. The uncached response contains replay frames plus a timeline. Neither the public replay endpoint nor the game history socket response includes this trace.
+
+The Durable Object appends rows to a separate SQLite diagnostics table. The sequence number orders events when UTC timestamps coincide. The game revision identifies the corresponding committed position. The commit row is written in the same transaction as the game. Other diagnostics never increment game revision or extend expiry. The latest 1,000 rows are retained. Every row records socket counts and the latest reported revision for each seat, so a trimmed prefix is unnecessary for inspection.
+
+| Row | Meaning |
+| --- | --- |
+| connect / disconnect | Authenticated socket opened or observed closing, identified by a short random label |
+| request / reject | Move or resignation attempt and, on failure, the error code. Only recognised commands, safe integer revisions and UCI-shaped moves are retained |
+| commit | Create, join, move or resignation persisted |
+| sync | Explicit or visibility-triggered snapshot request |
+| send | Snapshot queued for authentication, broadcast, correction or sync |
+| ack | Browser reported applying a specific snapshot |
+
+Each outbound state includes a numeric delivery field equal to the send sequence. After rendering, the component responds with a v1 ack carrying delivery and revision. Only a matching pending pair on the same authenticated socket counts. Duplicates, unknown IDs and mismatched revisions are ignored. At most 32 unacknowledged deliveries are tracked per socket. Older clients can still play without acknowledgements. Acknowledgements are advisory and never influence move validation. With multiple tabs the last report wins for that seat, even if another tab has advanced.
+
+The debugger is a point-in-time reconstruction. It omits authentication attempts, credentials, invite secrets, raw packets, heartbeat traffic and history reads. It adds storage writes and small acknowledgement messages. Isolation, retention and acknowledgement handling have separate automated tests. The bounded TLA+ model covers game revisions and snapshot ordering, not this telemetry.

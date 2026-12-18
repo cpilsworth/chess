@@ -63,3 +63,14 @@ With the game ID blank, the presentation reads only static assets. It illustrate
 The [TLA+ models and reproducible TLC checks](formal/README.md) cover a bounded game and two independently connected browsers. After installing the pinned Java tools, run `npm run verify:formal`. This also compares the JavaScript reducer with TLC and checks that four deliberately broken models fail. See the [results and limitations](formal/VerificationResults.md).
 
 For a real match, choose **Copy game ID** in the game controls, paste the full 22-character ID into **How it works** and select **Load replay**. You can also share `/how-it-works.html?game=ID`. Anyone with that ID can view the moves up to the time of loading. Only seat holders can play. Use the slider to inspect a revision, reload for newer moves, or select **Use example** to return to the illustrated walkthrough. The replay reconstructs positions and legal moves from accepted events. It cannot reproduce historical disconnections or rejected requests.
+
+## Time travel debugger
+
+Open **Developer panel → Time travel debugger** in a game where you hold a seat. Both players can inspect the same private timeline. A game ID alone still gives access only to public move replay.
+
+1. In Black's developer panel, simulate a disconnect before White moves. Make the move as White, then reconnect Black and select **Resync**.
+2. Open the debugger. It starts at the latest recorded event. Drag the slider, use the arrow keys, select an event or press Play to follow events in sequence. **Latest** jumps to the last loaded row. **Refresh** loads a fresh snapshot.
+3. Filter the log by connection, command, rejection or delivery. The slider always spans the full timeline. At a commit, compare the server revision with each seat’s last acknowledgement. Follow the outgoing snapshot and acknowledgement to see Black catch up.
+4. Expand the inspector to see the selected diagnostic, server FEN, committed history and reconstructed client views. A move rejection leaves the revision unchanged. Stepping backwards only changes your view.
+
+Each seat shows its most recent acknowledgement across tabs, with the number of authenticated sockets. Acknowledgements are browser reports. They cannot establish exactly what was on a screen. Abrupt shutdowns can leave gaps. Recording begins with the updated Worker and client. Earlier gameplay remains replayable, but earlier connection history cannot be recovered. The latest 1,000 diagnostic rows expire with the game. See [protocol details](docs/protocol.md#private-diagnostics).

@@ -1,3 +1,4 @@
+import { Diagnostics, commandFields } from "./diagnostics.js";
 import { DurableObject } from "cloudflare:workers";
 import { advance, start, snapshot, replay, replayFrames } from "./game.js";
 const encode = new TextEncoder();
@@ -43,7 +44,7 @@ export default {
     if (req.headers.get("Origin") !== url.origin)
       return fail("INVALID_ORIGIN", 403);
     const match = url.pathname.match(
-      /^\/api\/games(?:\/([\w-]{22})\/(join|socket|replay))?$/,
+      /^\/api\/games(?:\/([\w-]{22})\/(join|socket|replay|diagnostics))?$/,
     );
     if (!match) return fail("INVALID_REQUEST");
     const [, id, action] = match;
@@ -71,6 +72,11 @@ export default {
         data = await body(req);
       } catch {
         return fail("INVALID_REQUEST");
+      }
+      if (action === "diagnostics") {
+        if (!valid(data?.token)) return fail("AUTH_FAILED", 403);
+        const debug = await game(id).debugHistory(await hash(data.token));
+        return debug ? json(debug) : fail("AUTH_FAILED", 403);
       }
       if (action === "replay") {
         const frames = await game(id).publicReplay();
@@ -119,7 +125,8 @@ function close(ws, code) {
 export class Game extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.peers = new Map();
+    this.trace = new Diagnostics(ctx.storage.sql);
+    this.peers = this.trace.peers;
     this.store = ctx.storage;
     this.store.sql.exec(
       "CREATE TABLE IF NOT EXISTS game (id INTEGER PRIMARY KEY, data TEXT)",
@@ -139,7 +146,12 @@ export class Game extends DurableObject {
     const g = this.live();
     return g ? replayFrames(g) : null;
   }
-  async save(g) {
+  debugHistory(digest) {
+    const g = this.live();
+    if (!g || (digest !== g.white && digest !== g.black)) return null;
+    return { frames: replayFrames(g), timeline: this.trace.list() };
+  }
+  async save(g, peer) {
     // Called under the object input gate. Hold broadcasts until durable commit.
     await this.store.transaction(async (tx) => {
       await tx.setAlarm(g.expiresAt);
@@ -147,6 +159,11 @@ export class Game extends DurableObject {
         "INSERT OR REPLACE INTO game VALUES(1,?)",
         JSON.stringify(g),
       );
+      const last = g.events.at(-1);
+      this.trace.record(g, "commit", last.seat ?? "white", peer, {
+        event: last.type,
+        uci: last.uci,
+      });
     });
     this.broadcast(g);
   }
@@ -173,13 +190,22 @@ export class Game extends DurableObject {
     for (const ws of this.peers.keys()) close(ws, "GAME_UNAVAILABLE");
     await this.store.deleteAll();
   }
+  deliver(ws, g, reason, c) {
+    const peer = this.peers.get(ws);
+    const frame = snapshot(g, peer.seat, c);
+    const delivery = this.trace.record(g, "send", peer.seat, peer, { reason });
+    send(ws, { ...frame, delivery });
+    peer.pending.set(delivery, frame.revision);
+    if (peer.pending.size > 32)
+      peer.pending.delete(peer.pending.keys().next().value);
+  }
   broadcast(g) {
     const c = replay(g);
-    for (const [ws, seat] of this.peers) {
+    for (const ws of this.peers.keys()) {
       try {
-        send(ws, snapshot(g, seat, c));
+        this.deliver(ws, g, "broadcast", c);
       } catch {
-        this.peers.delete(ws);
+        this.trace.disconnect(ws, g);
       }
     }
   }
@@ -192,7 +218,7 @@ export class Game extends DurableObject {
     }, 5000);
     const cleanup = () => {
       clearTimeout(timer);
-      this.peers.delete(ws);
+      if (this.peers.has(ws)) this.trace.disconnect(ws, this.live());
     };
     ws.addEventListener("close", cleanup);
     ws.addEventListener("error", cleanup);
@@ -220,18 +246,23 @@ export class Game extends DurableObject {
     if (m?.v !== 1) return close(ws, "UNSUPPORTED_PROTOCOL");
     const g = this.live();
     if (!g) return close(ws, "GAME_UNAVAILABLE");
-    const seat = this.peers.get(ws);
+    const peer = this.peers.get(ws);
+    const seat = peer?.seat;
     if (!seat) {
       if (m.type !== "auth" || !valid(m.token)) return close(ws, "AUTH_FAILED");
       const digest = await hash(m.token);
       const role =
         digest === g.white ? "white" : digest === g.black ? "black" : null;
       if (!role) return close(ws, "AUTH_FAILED");
-      this.peers.set(ws, role);
-      return send(ws, snapshot(g, role));
+      this.trace.connect(ws, role, g);
+      return this.deliver(ws, g, "auth");
     }
     if (m.type === "ping") return send(ws, { type: "pong" });
-    if (m.type === "sync") return send(ws, snapshot(g, seat));
+    if (m.type === "ack") return this.trace.acknowledge(ws, g, m);
+    if (m.type === "sync") {
+      this.trace.record(g, "sync", seat, peer);
+      return this.deliver(ws, g, "sync");
+    }
     if (
       m.type === "history" &&
       Number.isInteger(m.afterRevision) &&
@@ -245,15 +276,18 @@ export class Game extends DurableObject {
         hasMore: g.events.length > from + 50,
       });
     }
+    const fields = commandFields(m);
+    this.trace.record(g, "request", seat, peer, fields);
     const next =
       ["move", "resign"].includes(m.type) &&
       Number.isSafeInteger(m.expectedRevision)
         ? advance(g, seat, m)
         : "INVALID_REQUEST";
     if (typeof next === "string") {
+      this.trace.record(g, "reject", seat, peer, { ...fields, code: next });
       send(ws, { type: "error", code: next, revision: g.events.length - 1 });
-      return send(ws, snapshot(g, seat));
+      return this.deliver(ws, g, "correction");
     }
-    await this.save(next);
+    await this.save(next, peer);
   }
 }

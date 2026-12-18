@@ -326,6 +326,8 @@ class ChessGame extends HTMLElement {
         this.error("Unable to update saved game.");
       }
       this.render();
+      if (Number.isSafeInteger(m.delivery))
+        this.send({ type: "ack", delivery: m.delivery, revision: m.revision });
       if (!this.pulse)
         this.pulse = setInterval(() => {
           if (document.hidden) return;
@@ -359,6 +361,7 @@ class ChessGame extends HTMLElement {
         "ping",
         "pong",
         "sync",
+        "ack",
         "state",
         "events",
         "history",
@@ -428,6 +431,7 @@ class ChessGame extends HTMLElement {
             : "You can close this tab and resume in this browser."),
       );
     $("#game-id").textContent = s.gameId;
+    $("#debug").href = "/how-it-works.html?game=" + s.gameId + "&debug=1";
     $("#meta").textContent =
       "Game " +
       s.gameId.slice(0, 7) +

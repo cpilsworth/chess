@@ -30,6 +30,11 @@
         Anyone with the ID can replay the moves. Leave blank for the example.
       </p>
       <p id="problem" role="alert"></p>
+      <div id="debug-controls" hidden>
+        <span id="range"></span>
+        <button id="latest">Latest</button>
+        <button id="refresh">Refresh</button>
+      </div>
       <nav aria-label="Presentation">
         <div class="controls">
           <strong id="step"></strong><span id="chapter"></span>
@@ -88,6 +93,19 @@
       <div class="trace">
         <strong id="kind"></strong><code id="message"></code>
       </div>
+      <p id="delta" hidden></p>
+      <section id="journal" hidden>
+        <label for="filter">Event log · UTC</label>
+        <select id="filter">
+          <option value="">All events</option>
+          <option value="request,commit">Commands and commits</option>
+          <option value="reject">Rejections</option>
+          <option value="connect,disconnect">Connections</option>
+          <option value="sync,send,ack">Sync and delivery</option>
+        </select>
+        <div id="records"></div>
+        <p id="no-events" hidden>No matching events.</p>
+      </section>
       <details id="inspect">
         <summary>Inspect the stored events and browser snapshots</summary>
         <p>
@@ -95,6 +113,10 @@
           list excludes private credentials. A disconnected browser shows its
           last received snapshot.
         </p>
+        <section id="event-data" hidden>
+          <h3>Selected event and server position</h3>
+          <pre></pre>
+        </section>
         <div class="data">
           <section>
             <h3>White browser</h3>

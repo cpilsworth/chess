@@ -59,4 +59,4 @@ pre{background:#17392f;color:#e0eae2;padding:16px;border-radius:8px;white-space:
 <div id="err" role="alert"></div>
 </aside></div>
 <footer><span id="meta">Standard chess · No clocks</span><a href="?" style="color:inherit">My games</a></footer>
-<details hidden><summary>Developer panel</summary><p id="info"></p><button id="toggle">Simulate disconnect</button><h3>Game history</h3><pre id="history"></pre><h3>Messages · newest first</h3><pre id="log"></pre></details>`;
+<details hidden><summary>Developer panel</summary><p id="info"></p><button id="toggle">Simulate disconnect</button><p><a id="debug" target="_blank" rel="noopener" style="color:inherit">Time travel debugger →</a></p><h3>Game history</h3><pre id="history"></pre><h3>Messages · newest first</h3><pre id="log"></pre></details>`;

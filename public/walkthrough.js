@@ -1,3 +1,4 @@
+import { diagnosticSteps, mountDebugger } from "./debugger.js";
 import { describe, outcome } from "./replay.js";
 import { pieceSvg } from "./chess-pieces.js";
 const $ = (selector) => document.querySelector(selector);
@@ -117,9 +118,14 @@ const exampleSteps = [
 function draw(seat, frame, step) {
   const panel = $("#" + seat),
     board = panel.querySelector(".board");
-  const offline = seat === "black" && step.offline;
+  const count = step.row?.online[seat];
+  const offline = step.row ? !count : seat === "black" && step.offline;
   const pending = seat === "white" && step.pending;
-  const active = frame?.turn === seat && !offline && !pending;
+  const active =
+    frame?.turn === seat &&
+    !offline &&
+    !pending &&
+    (!step.row || frame.revision === step.rev);
   panel.classList.toggle("active", active);
   panel.classList.toggle("off", !!offline);
   panel.querySelector(".seat span").textContent = !frame
@@ -133,6 +139,12 @@ function draw(seat, frame, step) {
           : step.replay
             ? "View"
             : "Connected";
+  if (step.row)
+    panel.querySelector(".seat span").textContent = count
+      ? count + " online"
+      : seat === "black" && !step.rev
+        ? "Not joined"
+        : "Offline";
   panel.querySelector(".summary").innerHTML = frame
     ? "<span>Rev " +
       frame.revision +
@@ -140,6 +152,11 @@ function draw(seat, frame, step) {
       (offline || pending ? "Locked" : frame.legal.length + " legal moves") +
       "</span>"
     : "<span>No snapshot yet</span>";
+  if (step.row && frame)
+    panel.querySelector(".summary").textContent =
+      "Ack r" +
+      frame.revision +
+      (frame.revision < step.rev ? " · Behind" : " · Current");
   board.classList.toggle("empty", !frame);
   board.replaceChildren();
   board.setAttribute(
@@ -153,7 +170,9 @@ function draw(seat, frame, step) {
       : "Awaiting invitation",
   );
   if (!frame) {
-    board.innerHTML = "<strong>Waiting to join</strong>";
+    board.innerHTML = step.row
+      ? "<strong>No acknowledgement</strong>"
+      : "<strong>Waiting to join</strong>";
     return;
   }
   const pieces = frame.fen
@@ -176,7 +195,15 @@ function draw(seat, frame, step) {
 function wire(id, label, away) {
   const line = $(id);
   line.classList.toggle("off", away);
-  const incoming = ["Create", "Join", "Move", "Sync"].includes(label);
+  const incoming = [
+    "Create",
+    "Join",
+    "Move",
+    "Sync",
+    "Ack",
+    "Auth",
+    "Command",
+  ].includes(label);
   const right = (id === "#left") === incoming;
   const arrow = '<path d="M90 3L98 9L90 15"/>';
   line.innerHTML =
@@ -192,22 +219,28 @@ function wire(id, label, away) {
           : "")) +
     "</svg>";
 }
-function present(frames, replay = false) {
-  const steps = replay ? frames.map(describe) : exampleSteps;
+function present(frames, replay = false, rows = null) {
+  const steps = rows
+    ? diagnosticSteps(rows)
+    : replay
+      ? frames.map(describe)
+      : exampleSteps;
   const timeline = $("#timeline");
   if (replay) {
     $("#caption").textContent =
       "Read-only replay · Reload to fetch newer moves";
     $("#inspect p").textContent =
-      "The server reconstructed these views from accepted events. Connection changes and rejected commands were not recorded.";
+      "The server reconstructed these views from accepted events. Connection changes and rejected commands are private to seated players.";
     $("#progress").hidden = true;
     timeline.hidden = false;
-    timeline.max = frames.length - 1;
+    timeline.max = steps.length - 1;
     timeline.oninput = () => go(Number(timeline.value));
-    if (frames.length === 1)
+    if (steps.length === 1)
       timeline.disabled = $("#auto").disabled = $("#next").disabled = true;
   }
 
+  const inspectEvent = rows ? mountDebugger(rows, go, frames) : null;
+  $("#journal").hidden = !rows;
   let current = 0,
     timer;
   const buttons = replay
@@ -235,7 +268,19 @@ function present(frames, replay = false) {
       ? frames.slice(0, s.rev + 1).map((f) => f.event)
       : frames[s.rev].events;
     timeline.value = current;
-    const visibleBlack = s.offline ? frames[3].black : black;
+    const visibleWhite = rows ? frames[s.row.seen.white]?.white : white;
+    const visibleBlack = rows
+      ? frames[s.row.seen.black]?.black
+      : s.offline
+        ? frames[3].black
+        : black;
+    inspectEvent?.(current, {
+      revision: s.rev,
+      fen: white.fen,
+      phase: white.phase,
+      turn: white.turn,
+      result: white.result,
+    });
     $("#prev").disabled = current === 0;
     $("#next").textContent = end ? "Restart ↺" : "Next →";
     $("#step").textContent =
@@ -249,10 +294,14 @@ function present(frames, replay = false) {
       if (i === current) b.setAttribute("aria-current", "step");
       else b.removeAttribute("aria-current");
     });
-    draw("white", white, s);
+    draw("white", visibleWhite, s);
     draw("black", visibleBlack, s);
-    wire("#left", s.left, false);
-    wire("#right", black ? s.right : "Invite", !black || !!s.offline);
+    wire("#left", s.left, rows ? !s.row.online.white : false);
+    wire(
+      "#right",
+      black ? s.right : "Invite",
+      rows ? !s.row.online.black : !black || !!s.offline,
+    );
     $("#revision").textContent = "Revision " + s.rev + " · " + white.phase;
     $("#phase").textContent = white.result
       ? outcome(white.result)
@@ -281,7 +330,7 @@ function present(frames, replay = false) {
     );
     $("#history").scrollTop = $("#history").scrollHeight;
     for (const [id, data] of [
-      ["wdata", white],
+      ["wdata", visibleWhite],
       ["dbdata", events],
       ["bdata", visibleBlack],
     ])
@@ -300,6 +349,7 @@ function present(frames, replay = false) {
   document.addEventListener("keydown", (e) => {
     if (
       e.target instanceof HTMLInputElement ||
+      e.target instanceof HTMLSelectElement ||
       e.metaKey ||
       e.ctrlKey ||
       e.altKey
@@ -314,7 +364,7 @@ function present(frames, replay = false) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
   });
-  go(0);
+  go(rows ? rows.length - 1 : 0);
 }
 const input = $("#game");
 const valid = (id) => /^[a-zA-Z0-9_-]{22}$/.test(id);
@@ -334,6 +384,39 @@ async function load() {
   if (id) {
     input.value = id;
     $("#copy").textContent = "Loading saved moves…";
+    if (
+      valid(id) &&
+      new URLSearchParams(location.search).get("debug") === "1"
+    ) {
+      try {
+        const token = JSON.parse(
+          localStorage.getItem("correspondence:" + id),
+        )?.token;
+        if (!token) throw Error("seat");
+        const r = await fetch("/api/games/" + id + "/diagnostics", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token }),
+          signal: AbortSignal.timeout(20000),
+        });
+        if (!r.ok) throw Error(r.status === 403 ? "seat" : "load");
+        const { frames, timeline } = await r.json();
+        if (timeline.length) present(frames, true, timeline);
+        else {
+          $("#problem").textContent =
+            "No diagnostics recorded yet. Showing the move replay.";
+          present(frames, true);
+        }
+        return;
+      } catch (e) {
+        $("#problem").textContent =
+          e.message === "seat"
+            ? "Private diagnostics require a valid player seat in this browser. Showing the example."
+            : "Could not load diagnostics. Showing the example.";
+        present(await (await fetch("/example.json")).json());
+        return;
+      }
+    }
     if (!valid(id)) $("#problem").textContent = invalid;
     else
       try {
