@@ -75,6 +75,8 @@ test("replay a game by ID without a seat and return to the example", async ({
   await b.locator("#resign").click();
   await expect(w.locator("h1")).toHaveText("White wins");
   await guide.getByText("Use example").click();
+  // Wait for the example module to finish loading and install its form handler.
+  await expect(guide.locator("#step")).toHaveText("01 / 11");
   await guide.locator("#game").fill("short");
   await guide.locator("#game").press("Enter");
   await expect(guide.locator("#problem")).toContainText("22-character");
