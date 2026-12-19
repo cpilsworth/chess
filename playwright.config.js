@@ -11,7 +11,7 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: "npm run dev -- --ip 127.0.0.1 --port 8787",
+    command: "npm run dev -- -- --ip 127.0.0.1 --port 8787",
     url: "http://127.0.0.1:8787",
     reuseExistingServer: true,
   },

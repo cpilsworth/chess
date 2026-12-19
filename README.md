@@ -8,7 +8,7 @@ Use Node.js 24 and npm. From the repository root run
 
 ```sh
 npm ci
-npm run dev -- --ip 127.0.0.1 --port 8787
+npm run dev -- -- --ip 127.0.0.1 --port 8787
 ```
 
 1. Open [the demo](http://127.0.0.1:8787/) and select **Create game**. White waits for an opponent.
@@ -44,23 +44,28 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright starts Wrangler automatically. Stop any unrelated server on 8787 first. Set CHROMIUM_PATH for a compatible preinstalled executable. Tests use local Durable Objects and leave test games under .wrangler. The browser suite uses separate contexts, a restarted persistent profile, touch and keyboard input, and direct protocol checks.
+Playwright starts the Cloudflare CLI (cf) development server automatically. Stop any unrelated server on 8787 first. Set CHROMIUM_PATH for a compatible preinstalled executable. Tests use local Durable Objects and leave test games under .cloudflare/state. The browser suite uses separate contexts, a restarted persistent profile, touch and keyboard input, and direct protocol checks.
 
-For an optional Cloudflare deployment, review the Worker name and bindings in wrangler.jsonc, then use an account with Workers and SQLite Durable Objects enabled.
+For an optional Cloudflare deployment, review the Worker name and bindings in cloudflare.config.ts, then use an account with Workers and SQLite Durable Objects enabled.
 
 ```sh
-npx wrangler login
-npx wrangler deploy --dry-run
+npx cf auth login
+npm run build
+npm run deploy -- --dry-run
 npm run deploy
 ```
 
-Only the final command publishes the Worker. Share the resulting HTTPS address. The Worker uses ordinary WebSockets so connected games can consume Durable Object duration. This is a small demonstrator. Review quotas, origin isolation, abuse controls and logging before wider use.
+Only the final command publishes the Worker. The project pins cf 1.2.0 and uses Wrangler 4.176.0 as its underlying bundler via wrangler.config.ts; no new browser dependencies are introduced. The existing SQLite Game namespace is declared in cloudflare.config.ts using an exports lifecycle entry instead of the v1 migration tag. Keep that class, storage type, Worker name and GAMES binding unchanged to retain games. Do not deploy the legacy migrations configuration after switching to exports.
+
+GitHub Actions (.github/workflows/cloudflare.yml) runs unit and browser tests, then a cf deployment dry run. A successful push to main (or manual dispatch on main) deploys via cf using CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. Pull requests do not deploy. See [pipeline runs](https://github.com/cpilsworth/chess/actions).
+
+ Share the resulting HTTPS address. The Worker uses ordinary WebSockets so connected games can consume Durable Object duration. This is a small demonstrator. Review quotas, origin isolation, abuse controls and logging before wider use.
 
 See [protocol and lifecycle](docs/protocol.md) and the [current implementation brief](docs/Chess-Codex-Brief.md).
 
 ## How it works presentation
 
-Select **How it works →** on the game page or open [the local walkthrough](http://127.0.0.1:8787/how-it-works.html) while Wrangler is running. The presentation opens in its own tab. Use Play, the arrow keys or the step bar. On step 8, expand the inspector to compare the offline browser’s revision with the server’s. Advance once to see both positions converge.
+Select **How it works →** on the game page or open [the local walkthrough](http://127.0.0.1:8787/how-it-works.html) while the local development server is running. The presentation opens in its own tab. Use Play, the arrow keys or the step bar. On step 8, expand the inspector to compare the offline browser’s revision with the server’s. Advance once to see both positions converge.
 
 With the game ID blank, the presentation reads only static assets. It illustrates a sample game without sending moves or accessing browser credentials. Run `node scripts/walkthrough.js` after changes to the server snapshot format to regenerate public/example.json from src/game.js. The fixture contains public events and example player views only.
 

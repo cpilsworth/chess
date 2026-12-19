@@ -1,6 +1,6 @@
 # Correspondence · Chess implementation brief
 
-**Implemented baseline · 18 December 2026**
+**Implemented baseline · 19 December 2026**
 
 [cpilsworth/chess](https://github.com/cpilsworth/chess) · [Runtime revision 26b2ae8](https://github.com/cpilsworth/chess/tree/26b2ae81aec73b001b5a0988779513384a853a97)
 
@@ -127,21 +127,24 @@ An acknowledgement is a client report. Only a matching delivery and revision amo
 
 ## Run and verify
 
-Use Node.js 24 and npm in the repository root. Run the development server and test commands separately. The browser suite can start local Wrangler automatically.
+Use Node.js 24 and npm in the repository root. Run the development server and test commands separately. The browser suite starts the local Cloudflare CLI (cf) server automatically.
 
 ```sh
 npm ci
-npm run dev -- --ip 127.0.0.1 --port 8787
+npm run dev -- -- --ip 127.0.0.1 --port 8787
 ```
 
 ```sh
 npm test
 npx playwright install chromium
 npm run test:e2e
-npx wrangler deploy --dry-run
+npm run build
+npm run deploy -- --dry-run
 ```
 
-The runtime baseline passed nine unit tests and nine browser tests plus a deployment dry run. Coverage includes special moves, seat races, stale commands, browser restart, lost join replies, square geometry, replay privacy, diagnostic retention, blocked key export, copied metadata, signature replay and one-time migration. Refresh the static example with `node scripts/walkthrough.js` after changing the snapshot format. Publishing is a separate operation.
+The runtime baseline passed nine unit tests and nine browser tests plus a deployment dry run. Coverage includes special moves, seat races, stale commands, browser restart, lost join replies, square geometry, replay privacy, diagnostic retention, blocked key export, copied metadata, signature replay and one-time migration. Refresh the static example with `node scripts/walkthrough.js` after changing the snapshot format. The GitHub Actions verify job runs the unit and browser suites and a cf dry run; successful pushes to main and manual dispatches on main deploy using repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. Pull requests verify only.
+
+Deployment uses pinned cf 1.2.0 with Wrangler 4.176.0 as its bundler. cloudflare.config.ts declares two-player-chess, the compatibility date, API-first static asset paths, the existing GAMES -> Game binding and the LIMIT rate limit (60 per minute). The Game class uses the declarative SQLite exports lifecycle instead of legacy migrations. wrangler.config.ts describes the asset directory. Preserve the existing class and Worker names and SQLite backend; deploying the old migrations configuration again is unsupported after the exports transition. No gameplay, browser or FSM code changes are required. Production URL: https://two-player-chess.cpilsworth.workers.dev/.
 
 ### Formal verification boundary
 

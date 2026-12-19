@@ -4,17 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "cf dev",
     "test": "node --test tests/*.test.js",
     "test:e2e": "playwright test",
     "verify:formal": "sh formal/check.sh",
-    "deploy": "wrangler deploy"
+    "deploy": "cf deploy",
+    "build": "cf build"
   },
   "dependencies": {
     "chess.js": "1.4.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
+    "cf": "1.2.0",
     "prettier": "3.10.3",
     "wrangler": "4.176.0"
   }
